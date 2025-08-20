@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Focus Timer & Task List</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    margin: 0;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  h1 {
+    color: #304ffe;
+    margin-bottom: 1rem;
+  }
+  .container {
+    background: white;
+    padding: 1.5rem;
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.1);
+    max-width: 400px;
+    width: 100%;
+  }
+  input[type="text"] {
+    width: 100%;
+    padding: 0.5rem;
+    font-size: 1rem;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+    box-sizing: border-box;
+  }
+  button {
+    margin-top: 0.7rem;
+    padding: 0.6rem 1rem;
+    width: 100%;
+    font-size: 1rem;
+    border: none;
+    border-radius: 5px;
+    background: #304ffe;
+    color: white;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #1a35d1;
+  }
+  ul {
+    list-style: none;
+    padding-left: 0;
+    margin-top: 1rem;
+  }
+  li {
+    padding: 0.5rem;
+    border-bottom: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  li.completed {
+    text-decoration: line-through;
+    color: gray;
+  }
+  .timer {
+    font-size: 3rem;
+    text-align: center;
+    margin: 1rem 0;
+    color: #304ffe;
+  }
+  .status {
+    text-align: center;
+    font-weight: bold;
+    margin-bottom: 1rem;
+    color: #1a237e;
+  }
+</style>
+</head>
+<body>
+
+<h1>Focus Timer & Task List</h1>
+<div class="container">
+  <input type="text" id="taskInput" placeholder="Add a new task" />
+  <button id="addTaskBtn">Add Task</button>
+
+  <ul id="taskList"></ul>
+
+  <div class="status" id="timerStatus">Ready to Focus</div>
+  <div class="timer" id="timerDisplay">25:00</div>
+  <button id="startPauseBtn">Start</button>
+  <button id="resetBtn" style="margin-top: 0.5rem;">Reset</button>
+</div>
+
+<script>
+const taskInput = document.getElementById('taskInput');
+const addTaskBtn = document.getElementById('addTaskBtn');
+const taskList = document.getElementById('taskList');
+const timerDisplay = document.getElementById('timerDisplay');
+const startPauseBtn = document.getElementById('startPauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+const timerStatus = document.getElementById('timerStatus');
+
+let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+let timerDuration = 25 * 60; // 25 minutes
+let breakDuration = 5 * 60; // 5 minutes
+let timer = timerDuration;
+let timerInterval = null;
+let onBreak = false;
+let timerRunning = false;
+
+// Save and render tasks
+function saveTasks() {
+  localStorage.setItem('tasks', JSON.stringify(tasks));
+}
+
+function renderTasks() {
+  taskList.innerHTML = '';
+  tasks.forEach((task, index) => {
+    const li = document.createElement('li');
+    li.textContent = task.text;
+    if(task.completed) li.classList.add('completed');
+    li.onclick = () => {
+      tasks[index].completed = !tasks[index].completed;
+      saveTasks();
+      renderTasks();
+    };
+    const delBtn = document.createElement('button');
+    delBtn.textContent = '×';
+    delBtn.style.marginLeft = '1rem';
+    delBtn.style.background = '#e53935';
+    delBtn.style.color = 'white';
+    delBtn.style.border = 'none';
+    delBtn.style.borderRadius = '50%';
+    delBtn.style.width = '22px';
+    delBtn.style.height = '22px';
+    delBtn.style.cursor = 'pointer';
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      tasks.splice(index, 1);
+      saveTasks();
+      renderTasks();
+    };
+    li.appendChild(delBtn);
+    taskList.appendChild(li);
+  });
+}
+
+// Timer functions
+function updateTimerDisplay() {
+  const minutes = Math.floor(timer / 60).toString().padStart(2, '0');
+  const seconds = (timer % 60).toString().padStart(2, '0');
+  timerDisplay.textContent = `${minutes}:${seconds}`;
+}
+
+function startTimer() {
+  if (timerInterval) return;
+  timerRunning = true;
+  startPauseBtn.textContent = 'Pause';
+  timerStatus.textContent = onBreak ? 'Break Time' : 'Focus Time';
+  timerInterval = setInterval(() => {
+    timer--;
+    updateTimerDisplay();
+    if (timer <= 0) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerRunning = false;
+      onBreak = !onBreak;
+      timer = onBreak ? breakDuration : timerDuration;
+      alert(onBreak ? 'Break time! Relax for 5 minutes.' : 'Focus session started! Time to work.');
+      updateTimerDisplay();
+      startPauseBtn.textContent = 'Start';
+      timerStatus.textContent = onBreak ? 'Break Time' : 'Focus Time';
+    }
+  }, 1000);
+}
+
+function pauseTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  timerRunning = false;
+  startPauseBtn.textContent = 'Start';
+  timerStatus.textContent = onBreak ? 'Break Time - Paused' : 'Focus Time - Paused';
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  timerRunning = false;
+  onBreak = false;
+  timer = timerDuration;
+  updateTimerDisplay();
+  startPauseBtn.textContent = 'Start';
+  timerStatus.textContent = 'Ready to Focus';
+}
+
+// Event listeners
+addTaskBtn.addEventListener('click', () => {
+  const text = taskInput.value.trim();
+  if (!text) return;
+  tasks.push({ text, completed: false });
+  saveTasks();
+  renderTasks();
+  taskInput.value = '';
+});
+
+startPauseBtn.addEventListener('click', () => {
+  if (timerRunning) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+});
+
+resetBtn.addEventListener('click', () => {
+  resetTimer();
+});
+
+// Initial render
+renderTasks();
+updateTimerDisplay();
+
+</script>
+</body>
+</html>
